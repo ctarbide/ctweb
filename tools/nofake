@@ -24,11 +24,10 @@ eval 'exec perl -wS $0 ${1+"$@"}'
     if 0;
 
 use 5.006; # perl v5.6.0 was released on March 22, 2000
+use bytes;
 use strict;
 use warnings FATAL => qw{uninitialized void inplace};
 use Carp ();
-
-local $\ = "\n";
 
 my $carp_or_croak = \&Carp::carp;
 
@@ -111,7 +110,7 @@ sub read_file {
             } else {
                 # regular line inside chunk
                 $line =~ s,^\@\@,\@,;
-                set_many(%chunks, $chunk, $ARGV, int($.), $line . "\n");
+                set_many(%chunks, $chunk, $ARGV, int($.), $line);
             }
         }
     }
@@ -150,15 +149,17 @@ sub extract {
             $fname_previous = $fname;
             $lnum_previous = $lnum;
         }
-        my $found_chunk_ref;
+        if (index($line, '@') >= 0) {
+            # \x{e0ab} and \x{e0bb} chosen from private plane 0; escape
+            # once per input line, lines stay escaped until printed
+            $line =~ s,\@<<,\xee\x82\xab,g;
+            $line =~ s,\@>>,\xee\x82\xbb,g;
+        }
         my $acc = '';
         for (;;) {
-            $found_chunk_ref = ($line =~ m{^ (|.*?[^\@]) << (.*?[^\@]) >> (|[^>].*?) $}x);
-            if ($found_chunk_ref) {
+            my ($before, $chunkref, $after) = split m{<<(.+?)>>}, $line, 2;
+            if (defined $chunkref) {
                 $lnum_previous = -1;
-                my $before = $1;
-                my $chunkref = $2;
-                my $after = $3;
                 if ($chunks_options{$chunkref}) {
                     my $line_new = undef;
                     my @chunkreflines = extract($prefix . $before, $fname,
@@ -177,49 +178,49 @@ sub extract {
                         my $indent;
                         my $before_has_content = $before !~ m{^\s*$};
                         if ($before_has_content) {
-                            ($indent = $before) =~ s,[^\s], ,g;
+                            # an escaped '<<' or '>>' is 2 columns wide
+                            ($indent = $before) =~ s,\xee\x82[\xab\xbb],  ,g;
+                            $indent =~ s,[^\s], ,g;
                         } else {
                             $indent = $before;
                         }
                         my $first = shift(@chunkreflines);
                         my $last = pop(@chunkreflines);
-                        if ($before_has_content or $first ne "\n") {
+                        if ($before_has_content or length($first)) {
                             push(@res, $before . $first);
                         } else {
-                            push(@res, "\n");
+                            push(@res, "");
                         }
                         for (@chunkreflines) {
                             if (ref($_)) {
                                 # deal with special items later
                                 push(@res, $_);
-                            } elsif ($_ ne "\n") {
+                            } elsif (length($_)) {
                                 push(@res, $indent . $_);
                             } else {
                                 # no need to indent an empty line
-                                push(@res, "\n");
+                                push(@res, "");
                             }
                         }
-                        if ($after) {
-                            chomp($last);
-                            $line_new = $indent . $last . $after . "\n";
-                        } elsif ($last ne "\n") {
+                        if (length($after)) {
+                            $line_new = $indent . $last . $after;
+                        } elsif (length($last)) {
                             push(@res, $indent . $last);
                         } else {
                             # no need to indent an empty line
-                            push(@res, "\n");
+                            push(@res, "");
                         }
                     } else {
                         # case: just one line
-                        if ($after) {
-                            chomp(my $tmp = $chunkreflines[0]);
-                            $acc .= $before . $tmp;
-                            $line_new = $after . "\n";
+                        if (length($after)) {
+                            $acc .= $before . $chunkreflines[0];
+                            $line_new = $after;
                         } else {
                             my $before_has_content = $before !~ m{^\s*$};
-                            if ($before_has_content or $chunkreflines[0] ne "\n") {
+                            if ($before_has_content or length($chunkreflines[0])) {
                                 push(@res, $acc . $before . $chunkreflines[0]);
                             } else {
-                                push(@res, $acc . "\n");
+                                push(@res, $acc);
                             }
                             last;
                         }
@@ -233,7 +234,6 @@ sub extract {
                         " does not exist (at ${fname}:${lnum}).");
                 }
             } else {
-                $line =~ s/\@(<<|>>)/$1/g;
                 push(@res, $acc . $line);
             }
             last;
@@ -338,7 +338,7 @@ if ($no_op) {
     # useful for documentation chunks validation and set when dumping to
     # stdout
 } elsif ($list_all) {
-    print("<<${_}>>") for sort(keys(%chunks_options));
+    print("<<${_}>>\n") for sort(keys(%chunks_options));
 } elsif ($list_roots) {
     my @all_chunks = sort(keys(%chunks_options));
     # first pass, extract all chunks
@@ -354,7 +354,7 @@ if ($no_op) {
     for my $chunk (@all_chunks) {
         my $opts = $chunks_options{$chunk};
         if ($opts->{nextractions} == 1) {
-            print("<<${chunk}>>");
+            print("<<${chunk}>>\n");
         }
     }
 } else {
@@ -368,7 +368,6 @@ if ($no_op) {
         }
     }
     for my $chunk (@chunks) {
-        local $\ = undef;
         my ($first_fname, $first_lnum) = get_many($chunks{$chunk});
         unless ($first_fname) {
             $first_fname = $chunks_options{$chunk}->{first_fname};
@@ -379,7 +378,11 @@ if ($no_op) {
                 print line_directive($_->[1], $_->[2])
                     for @{ $item };
             } else {
-                print $item;
+                if (index($item, "\xee") >= 0) {
+                    $item =~ s,\xee\x82\xab,<<,g;
+                    $item =~ s,\xee\x82\xbb,>>,g;
+                }
+                print $item, "\n";
             }
         }
     }

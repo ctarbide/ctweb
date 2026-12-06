@@ -1,0 +1,7 @@
+args: --list-roots
+<<a>>=
+alpha
+<<*>>=
+<<a>>
+<<b>>=
+beta

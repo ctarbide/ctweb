@@ -6,7 +6,8 @@ Right now the idea is to boostrap noweb from all original noweb v2.12
 documents (.nw files) using nofake (included).
 
 The self contained build system should depend only on a standard
-bourne shell, nawk and a standard make (e.g. bmake).
+bourne shell, nawk and a standard make (e.g. bmake), see 'actions'
+file for more information.
 
 Please consider this a work in progress.
 

@@ -1,0 +1,12 @@
+<<lt>>=
+<
+<<gt>>=
+>
+@
+<<prefix>>=
+http://not.great.not.terrible/
+<<#include [[<stdio.h>]]>>=
+#include <stdio.h> /* for comparison */
+<<*>>=
+<<lt>><<prefix>>page.html<<gt>>
+<<#include [[<stdio.h>]]>>

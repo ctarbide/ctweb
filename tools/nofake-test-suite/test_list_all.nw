@@ -1,0 +1,7 @@
+args: --list-all
+<<a>>=
+alpha
+<<*>>=
+<<a>>
+<<b>>=
+beta

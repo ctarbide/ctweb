@@ -1,0 +1,12 @@
+
+**************** basic test (nofake.nw tangles to nofake, byte for byte)
+
+../nofake -Rnofake ../nofake.nw | cmp - ../nofake
+notangle -Rnofake ../nofake.nw | cmp - ../nofake
+
+**************** test suite (test_NAME.nw + test_NAME.expected)
+
+./run_tests                 # tests ./nofake.new
+./run_tests notangle        # all but test_list_* (nofake-only options)
+
+****************

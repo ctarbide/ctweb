@@ -1,0 +1,19 @@
+#!/bin/sh
+# usage: ./run_tests [nofake-executable]   (default: ./nofake.new)
+# optional command line options for a test go in a documentation line
+# of the form "args: ..." at the top of test_NAME.nw
+set -u
+nofake=${1:-../nofake}
+pass=0 fail=0
+for nw in test_*.nw; do
+    name=${nw%.nw}
+    args=$(sed -n 's/^args: //p' "$nw")
+    if $nofake $args "$nw" 2>&1 | cmp -s - "$name.expected"; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1)); echo "FAIL: $name"
+        $nofake $args "$nw" 2>&1 | diff -u "$name.expected" - | sed 's/^/    /'
+    fi
+done
+echo "$nofake: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

@@ -39,6 +39,16 @@
 ,	$(MV) .tmp.nofake.tex nofake.tex
 @
 
+Run these before `make nofake.pdf`:
+
+    mkdir -pv "`kpsewhich -var-value=TEXMFHOME`/tex/plain"
+    mkdir -pv "`kpsewhich -var-value=TEXMFHOME`/tex/latex"
+    cp -av ../src/tex/nwmac.tex "`kpsewhich -var-value=TEXMFHOME`/tex/plain/nwmac.tex"
+    cp -av ../src/tex/noweb.sty "`kpsewhich -var-value=TEXMFHOME`/tex/latex/noweb.sty"
+    texhash ~/texmf/
+    kpsewhich nwmac.tex
+    kpsewhich noweb.sty
+
 =nofake.pdf
 ,nofake.pdf: nofake.tex
 ,	latexmk -pdf nofake
